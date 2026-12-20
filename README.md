@@ -35,7 +35,12 @@ Right-click the icon to open the menu:
 - **Sound volume**: **Follow PC volume** (the default) plays the 67 sound as loud as everything else on
   your PC. **75%**, **50%**, **25%** or **10% of PC volume** make it quieter; 50% sounds half as loud.
   It can't be louder than the PC volume, because Windows applies that volume to every sound.
+- **Animation size**: from **25%** to **150%** (25, 50, 75, Normal, 125, 150). The volume bar keeps its size.
+- **Position**: **Above the bar** (the default), or **Left of the bar** / **Right of the bar**, where the
+  characters come out of the taskbar instead.
 - **Exit**: close the app.
+
+Choosing a size or a position plays the animation, so you can see how it looks.
 
 It does not connect to the internet or collect any data.
 

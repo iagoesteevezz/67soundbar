@@ -9,6 +9,9 @@ using System.Windows.Threading;
 
 namespace SixSeven
 {
+    /// <summary>Where the characters stand: on the volume bar, or on the taskbar at one side of it.</summary>
+    enum Placement { Above, Left, Right }
+
     /// <summary>
     /// Click-through window with the characters standing on the volume bar.
     ///
@@ -35,15 +38,18 @@ namespace SixSeven
         const double SpriteFeet = 260;       // row of the sprite that rests on the bar
 
         // ---- Layout ----
-        const double StageWidth = 520, StageHeight = 440; // StageHeight is also the top of the bar
+        const double StageWidth = 520, StageHeight = 440; // StageHeight is also the ground they stand on
         const double Behind = 8;             // how far the characters reach down behind the bar
+        const double Apart = 150;            // beside the bar: from its edge to the middle of the characters
 
         readonly Func<TimeSpan> songPosition;
         readonly VolumeBar bar = new VolumeBar();
         readonly BlackWave wave = new BlackWave(StageWidth, StageHeight);
         readonly Canvas stage = new Canvas();
+        readonly Canvas characters = new Canvas(); // the stage and the wave, scaled together; the bar keeps its size
+        readonly ScaleTransform zoom = new ScaleTransform(1, 1, StageWidth / 2, StageHeight);
         readonly Image sprite = new Image();
-        Geometry aboveBar;
+        Geometry kidArea;                    // where the kid may show
         readonly ScaleTransform scale = new ScaleTransform();
         readonly RotateTransform tilt = new RotateTransform();
         readonly TranslateTransform move = new TranslateTransform();
@@ -69,10 +75,15 @@ namespace SixSeven
             ShowActivated = false;
             IsHitTestVisible = false;
             Title = "67soundbar";
-            Width = StageWidth;
-            Height = StageHeight + VolumeBar.BarHeight + 2;
+            CharacterSize = 1;
             Content = BuildStage();
         }
+
+        /// <summary>Size of the characters and their smoke, 1 is normal. Used from the next <see cref="Play"/>.</summary>
+        public double CharacterSize { get; set; }
+
+        /// <summary>Used from the next <see cref="Play"/>.</summary>
+        public Placement Placement { get; set; }
 
         UIElement BuildStage()
         {
@@ -86,29 +97,65 @@ namespace SixSeven
             RenderOptions.SetBitmapScalingMode(sprite, BitmapScalingMode.HighQuality);
             Canvas.SetLeft(sprite, (StageWidth - SpriteSize) / 2);
             Canvas.SetTop(sprite, StageHeight - SpriteFeet);
-
-            // Nothing of the kid may show below the top of the bar, except the bit hidden behind it.
-            // Where he is wider than the bar he gets round corners.
-            const double corner = 42;
-            double barLeft = (StageWidth - VolumeBar.BarWidth) / 2;
-            var visible = new GeometryGroup { FillRule = FillRule.Nonzero };
-            visible.Children.Add(new RectangleGeometry(new Rect(0, 0, StageWidth, StageHeight - corner)));
-            visible.Children.Add(new RectangleGeometry(new Rect(
-                barLeft - corner, StageHeight - 3 * corner, VolumeBar.BarWidth + 2 * corner, 3 * corner), corner, corner));
-            visible.Children.Add(new RectangleGeometry(new Rect(barLeft, StageHeight, VolumeBar.BarWidth, Behind), 4, 4));
-            aboveBar = visible;
             stage.Children.Add(sprite);
 
             Canvas.SetLeft(wave, StageWidth / 2);
             Canvas.SetTop(wave, StageHeight);
 
-            Canvas.SetLeft(bar, barLeft);
-            Canvas.SetTop(bar, StageHeight);
+            characters.Children.Add(wave);
+            characters.Children.Add(stage);
+            characters.RenderTransform = zoom;
+
             var root = new Canvas();
-            root.Children.Add(wave);
-            root.Children.Add(stage);
+            root.Children.Add(characters);
             root.Children.Add(bar);
             return root;
+        }
+
+        /// <summary>Sizes the window around the bar and the characters.</summary>
+        /// <param name="barTop">Middle of the top of the bar, in WPF units.</param>
+        void Layout(Point barTop)
+        {
+            double factor = CharacterSize;
+            Point feet = barTop;
+            if (Placement != Placement.Above)
+            {
+                // Beside the bar they stand on the taskbar, which is at the bottom of the work area.
+                double away = VolumeBar.BarWidth / 2 + Apart * factor;
+                feet = new Point(barTop.X + (Placement == Placement.Left ? -away : away), barTop.Y + VolumeBar.FlyoutHeight);
+            }
+
+            var barArea = new Rect(barTop.X - VolumeBar.BarWidth / 2 - 1, barTop.Y, VolumeBar.BarWidth + 2, VolumeBar.BarHeight + 2);
+            var area = new Rect(feet.X - StageWidth / 2 * factor, feet.Y - StageHeight * factor, StageWidth * factor, StageHeight * factor);
+            area.Union(barArea);
+            Left = area.Left;
+            Top = area.Top;
+            if (Width != area.Width) Width = area.Width;
+            if (Height != area.Height) Height = area.Height;
+
+            Canvas.SetLeft(bar, barTop.X - VolumeBar.BarWidth / 2 - area.Left);
+            Canvas.SetTop(bar, barTop.Y - area.Top);
+            Canvas.SetLeft(characters, feet.X - StageWidth / 2 - area.Left);
+            Canvas.SetTop(characters, feet.Y - StageHeight - area.Top);
+            zoom.ScaleX = zoom.ScaleY = factor;
+            kidArea = Placement == Placement.Above ? AboveBar(factor) : new RectangleGeometry(new Rect(0, 0, StageWidth, StageHeight));
+        }
+
+        /// <summary>
+        /// Nothing of the kid may show below the top of the bar, except the bit hidden behind it.
+        /// Where he is wider than the bar he gets round corners. In the units of the characters, which are scaled.
+        /// </summary>
+        static Geometry AboveBar(double factor)
+        {
+            const double corner = 42;
+            double width = VolumeBar.BarWidth / factor, left = (StageWidth - width) / 2;
+            var visible = new GeometryGroup { FillRule = FillRule.Nonzero };
+            visible.Children.Add(new RectangleGeometry(new Rect(0, 0, StageWidth, StageHeight - corner)));
+            visible.Children.Add(new RectangleGeometry(new Rect(
+                left - corner, StageHeight - 3 * corner, width + 2 * corner, 3 * corner), corner, corner));
+            visible.Children.Add(new RectangleGeometry(new Rect(left, StageHeight, width, Behind / factor), 4 / factor, 4 / factor));
+            visible.Freeze();
+            return visible;
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -124,7 +171,7 @@ namespace SixSeven
         /// <summary>Goes through a first, off-screen show: it takes some 300 ms that Play cannot afford.</summary>
         public void WarmUp()
         {
-            Left = Top = -10000;
+            Layout(new Point(-10000, -10000));
             Animate(DropTime + Beat); // with the wave at full size, so that its code is ready too
             Show();
             Dispatcher.BeginInvoke(new Action(delegate { if (!running) Hide(); }), DispatcherPriority.ApplicationIdle);
@@ -174,8 +221,7 @@ namespace SixSeven
                 centre = SystemParameters.PrimaryScreenWidth / 2;
                 top = SystemParameters.WorkArea.Bottom - VolumeBar.FlyoutHeight;
             }
-            Left = centre - StageWidth / 2;
-            Top = top - StageHeight;
+            Layout(new Point(centre, top));
         }
 
         void OnRendering(object sender, EventArgs e)
@@ -274,7 +320,7 @@ namespace SixSeven
                 scaleX *= Math.Min(1, size);
                 scaleY *= Math.Min(1, size);
             }
-            stage.Clip = monster ? wave.Body : aboveBar;
+            stage.Clip = monster ? wave.Body : kidArea;
 
             scale.ScaleX = scaleX;
             scale.ScaleY = scaleY;

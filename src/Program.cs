@@ -10,7 +10,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("67soundbar")]
 [assembly: AssemblyProduct("67soundbar")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")] // without it WPF runs in 4.0 compatibility mode
 
 namespace SixSeven
@@ -43,8 +43,9 @@ namespace SixSeven
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "67soundbar";
-        static readonly string VolumeFile = Path.Combine(SoundPlayer67.Folder, "volume.txt");
         static readonly int[] Volumes = { 100, 75, 50, 25, 10 }; // percent of the PC volume
+        static readonly int[] Sizes = { 25, 50, 75, 100, 125, 150 }; // percent
+        static readonly int[] Placements = { (int)Placement.Above, (int)Placement.Left, (int)Placement.Right };
 
         readonly Control ui = new Control();
         readonly NotifyIcon tray = new NotifyIcon();
@@ -53,7 +54,7 @@ namespace SixSeven
         readonly VolumeWatcher watcher;
         readonly EventWaitHandle openedAgain = new EventWaitHandle(false, EventResetMode.AutoReset, Program.OpenedAgain);
         readonly RegisteredWaitHandle openedAgainWait;
-        int soundVolume = ReadVolume();
+        int soundVolume = Settings.Read("volume", Volumes, 100);
 
         public TrayApp()
         {
@@ -64,7 +65,12 @@ namespace SixSeven
                 tray.ShowBalloonTip(5000, "67soundbar", "Couldn't play the sound: " + message, ToolTipIcon.Error);
             };
             sound.Loudness = soundVolume / 100.0;
-            overlay = new Overlay(delegate { return sound.Position; }) { Level = 67 };
+            overlay = new Overlay(delegate { return sound.Position; })
+            {
+                Level = 67,
+                CharacterSize = Settings.Read("size", Sizes, 100) / 100.0,
+                Placement = (Placement)Settings.Read("position", Placements, (int)Placement.Above),
+            };
             overlay.WarmUp();
             watcher = new VolumeWatcher(ui);
             watcher.Changed += delegate(int level) { overlay.Level = level; };
@@ -99,15 +105,31 @@ namespace SixSeven
             var startup = new ToolStripMenuItem("Start with Windows");
             startup.Click += delegate { StartsWithWindows = !StartsWithWindows; };
 
-            var volume = new ToolStripMenuItem("Sound volume");
-            foreach (int percent in Volumes)
-            {
-                int chosen = percent;
-                var item = new ToolStripMenuItem(percent == 100 ? "Follow PC volume" : percent + "% of PC volume") { Tag = percent };
-                item.Click += delegate { SetVolume(chosen); };
-                volume.DropDownItems.Add(item);
-                if (percent == 100) volume.DropDownItems.Add(new ToolStripSeparator());
-            }
+            ToolStripMenuItem volume = Choices("Sound volume", Volumes,
+                delegate(int percent) { return percent == 100 ? "Follow PC volume" : percent + "% of PC volume"; },
+                delegate { return soundVolume; }, SetVolume);
+            volume.DropDownItems.Insert(1, new ToolStripSeparator());
+
+            ToolStripMenuItem size = Choices("Animation size", Sizes,
+                delegate(int percent) { return percent == 100 ? "Normal" : percent + "%"; },
+                delegate { return (int)Math.Round(overlay.CharacterSize * 100); },
+                delegate(int percent)
+                {
+                    overlay.CharacterSize = percent / 100.0;
+                    Save("size", percent);
+                    Play(); // shows how it looks
+                });
+
+            string[] places = { "Above the bar", "Left of the bar", "Right of the bar" };
+            ToolStripMenuItem position = Choices("Position", Placements,
+                delegate(int place) { return places[place]; },
+                delegate { return (int)overlay.Placement; },
+                delegate(int place)
+                {
+                    overlay.Placement = (Placement)place;
+                    Save("position", place);
+                    Play();
+                });
 
             var menu = new ContextMenuStrip();
             menu.Items.Add(enabled);
@@ -115,6 +137,8 @@ namespace SixSeven
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Test", null, delegate { Play(); });
             menu.Items.Add(volume);
+            menu.Items.Add(size);
+            menu.Items.Add(position);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Exit", null, delegate { ExitThread(); });
 
@@ -122,8 +146,25 @@ namespace SixSeven
             {
                 enabled.Checked = watcher.Enabled;
                 startup.Checked = StartsWithWindows;
-                foreach (ToolStripMenuItem item in volume.DropDownItems.OfType<ToolStripMenuItem>())
-                    item.Checked = (int)item.Tag == soundVolume;
+            };
+            return menu;
+        }
+
+        /// <summary>Submenu with one option per value; the current one is ticked.</summary>
+        static ToolStripMenuItem Choices(string title, int[] values, Func<int, string> label, Func<int> current, Action<int> choose)
+        {
+            var menu = new ToolStripMenuItem(title);
+            foreach (int value in values)
+            {
+                int chosen = value;
+                var item = new ToolStripMenuItem(label(value)) { Tag = value };
+                item.Click += delegate { choose(chosen); };
+                menu.DropDownItems.Add(item);
+            }
+            menu.DropDownOpening += delegate
+            {
+                foreach (ToolStripMenuItem item in menu.DropDownItems.OfType<ToolStripMenuItem>())
+                    item.Checked = (int)item.Tag == current();
             };
             return menu;
         }
@@ -133,25 +174,18 @@ namespace SixSeven
             soundVolume = percent;
             sound.Loudness = percent / 100.0;
             sound.Play(); // so it can be heard right away
-            try { File.WriteAllText(VolumeFile, percent.ToString()); }
+            Save("volume", percent);
+        }
+
+        static void Save(string name, int value)
+        {
+            try { Settings.Write(name, value); }
             catch (Exception e)
             {
                 if (!(e is IOException || e is UnauthorizedAccessException)) throw;
-                MessageBox.Show("The volume will go back to normal next time: " + e.Message, "67soundbar",
+                MessageBox.Show("This choice will not be remembered next time: " + e.Message, "67soundbar",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-        }
-
-        static int ReadVolume()
-        {
-            try
-            {
-                int percent;
-                if (int.TryParse(File.ReadAllText(VolumeFile).Trim(), out percent) && Volumes.Contains(percent)) return percent;
-            }
-            catch (IOException) { } // not chosen yet
-            catch (UnauthorizedAccessException) { }
-            return 100;
         }
 
         static bool StartsWithWindows
