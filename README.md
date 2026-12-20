@@ -10,11 +10,13 @@ Set your Windows volume to **67** and see what happens.
 
 ### [⬇ Download 67soundbar.exe](https://github.com/iagoesteevezz/67soundbar/releases/latest/download/67soundbar.exe)
 
-1. Download the file and open it. There is nothing to install.
+1. Download the file, save it in a folder where it can stay (for example Documents) and open it.
+   There is nothing to install.
 2. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**.
    It appears because the app is not signed with a paid certificate. All the code is in this
    repository and, if you prefer, you can [build it yourself](#build).
-3. Look for the purple **67** icon next to the clock (it may be hidden under the `^` arrow).
+3. Look for the purple **67** icon next to the clock (it may be hidden under the `^` arrow). If you open
+   the app again while it is running, a notification reminds you that it is already there.
 4. Turn the volume up or down to 67.
 
 Made for Windows 11. It should work on Windows 10, but it has not been tested there.
@@ -24,22 +26,22 @@ Made for Windows 11. It should work on Windows 10, but it has not been tested th
 Windows changes the volume in steps of 2 and skips 67. While the app is running, the volume keys go
 66 → **67** → 68 going up and 68 → **67** → 66 going down. Every other step stays the same.
 
-Right-click the icon to open the menu (it is in Spanish):
+Right-click the icon to open the menu:
 
-- **Activado** (enabled): pause or resume.
-- **Iniciar con Windows** (start with Windows): open the app automatically when the PC starts (if you
-  move the `.exe`, tick it again).
-- **Probar** (test): play the sound and the animation without touching the volume.
-- **Cambiar sonido...** (change sound): use your own mp3, wav, m4a or wma. The animation keeps the
-  rhythm of the original.
-- **Usar sonido original** (use original sound): go back to the built-in one.
-- **Salir** (exit): close the app.
+- **Enabled**: pause or resume.
+- **Start with Windows**: open the app automatically when the PC starts (if you move the `.exe`, tick it
+  again).
+- **Test**: play the sound and the animation without touching the volume.
+- **Sound volume**: **Follow PC volume** (the default) plays the 67 sound as loud as everything else on
+  your PC. **75%**, **50%**, **25%** or **10% of PC volume** make it quieter; 50% sounds half as loud.
+  It can't be louder than the PC volume, because Windows applies that volume to every sound.
+- **Exit**: close the app.
 
 It does not connect to the internet or collect any data.
 
 ## Uninstall
 
-Untick **Iniciar con Windows**, click **Salir** and delete the `.exe` and the `%APPDATA%\67soundbar` folder.
+Untick **Start with Windows**, click **Exit** and delete the `.exe` and the `%APPDATA%\67soundbar` folder.
 
 ## Build
 

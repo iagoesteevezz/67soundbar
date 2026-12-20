@@ -1,29 +1,38 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Versioning;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using OpenFileDialog = System.Windows.Forms.OpenFileDialog;
 
 [assembly: AssemblyTitle("67soundbar")]
 [assembly: AssemblyProduct("67soundbar")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")] // without it WPF runs in 4.0 compatibility mode
 
 namespace SixSeven
 {
     static class Program
     {
+        public const string OpenedAgain = "Local\\67soundbar.opened";
+
         [STAThread]
         static void Main()
         {
             bool first;
             using (new Mutex(true, "Local\\67soundbar", out first))
             {
-                if (!first) return; // already in the tray
+                if (!first)
+                {
+                    // Already in the tray: let that one say so, instead of doing nothing.
+                    EventWaitHandle running;
+                    if (EventWaitHandle.TryOpenExisting(OpenedAgain, out running))
+                        using (running) running.Set();
+                    return;
+                }
                 Application.EnableVisualStyles();
                 using (var app = new TrayApp()) Application.Run(app);
             }
@@ -34,12 +43,17 @@ namespace SixSeven
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "67soundbar";
+        static readonly string VolumeFile = Path.Combine(SoundPlayer67.Folder, "volume.txt");
+        static readonly int[] Volumes = { 100, 75, 50, 25, 10 }; // percent of the PC volume
 
         readonly Control ui = new Control();
         readonly NotifyIcon tray = new NotifyIcon();
         readonly SoundPlayer67 sound = new SoundPlayer67();
         readonly Overlay overlay;
         readonly VolumeWatcher watcher;
+        readonly EventWaitHandle openedAgain = new EventWaitHandle(false, EventResetMode.AutoReset, Program.OpenedAgain);
+        readonly RegisteredWaitHandle openedAgainWait;
+        int soundVolume = ReadVolume();
 
         public TrayApp()
         {
@@ -47,8 +61,9 @@ namespace SixSeven
 
             sound.Failed += delegate(string message)
             {
-                tray.ShowBalloonTip(5000, "67soundbar", "No se pudo reproducir el sonido: " + message, ToolTipIcon.Error);
+                tray.ShowBalloonTip(5000, "67soundbar", "Couldn't play the sound: " + message, ToolTipIcon.Error);
             };
+            sound.Loudness = soundVolume / 100.0;
             overlay = new Overlay(delegate { return sound.Position; }) { Level = 67 };
             overlay.WarmUp();
             watcher = new VolumeWatcher(ui);
@@ -59,6 +74,15 @@ namespace SixSeven
             tray.Text = "67soundbar";
             tray.ContextMenuStrip = BuildMenu();
             tray.Visible = true;
+
+            openedAgainWait = ThreadPool.RegisterWaitForSingleObject(openedAgain,
+                delegate { ui.BeginInvoke((Action)ShowAlreadyRunning); }, null, Timeout.Infinite, false);
+        }
+
+        void ShowAlreadyRunning()
+        {
+            tray.ShowBalloonTip(5000, "67soundbar is already running",
+                "Right-click the 67 icon next to the clock for the options.", ToolTipIcon.Info);
         }
 
         void Play()
@@ -69,53 +93,65 @@ namespace SixSeven
 
         ContextMenuStrip BuildMenu()
         {
-            var enabled = new ToolStripMenuItem("Activado");
+            var enabled = new ToolStripMenuItem("Enabled");
             enabled.Click += delegate { watcher.Enabled = !watcher.Enabled; };
 
-            var startup = new ToolStripMenuItem("Iniciar con Windows");
+            var startup = new ToolStripMenuItem("Start with Windows");
             startup.Click += delegate { StartsWithWindows = !StartsWithWindows; };
 
-            var restore = new ToolStripMenuItem("Usar sonido original");
-            restore.Click += delegate { TryFile(sound.UseDefault); };
+            var volume = new ToolStripMenuItem("Sound volume");
+            foreach (int percent in Volumes)
+            {
+                int chosen = percent;
+                var item = new ToolStripMenuItem(percent == 100 ? "Follow PC volume" : percent + "% of PC volume") { Tag = percent };
+                item.Click += delegate { SetVolume(chosen); };
+                volume.DropDownItems.Add(item);
+                if (percent == 100) volume.DropDownItems.Add(new ToolStripSeparator());
+            }
 
             var menu = new ContextMenuStrip();
             menu.Items.Add(enabled);
             menu.Items.Add(startup);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Probar", null, delegate { Play(); });
-            menu.Items.Add("Cambiar sonido...", null, delegate { ChooseSound(); });
-            menu.Items.Add(restore);
+            menu.Items.Add("Test", null, delegate { Play(); });
+            menu.Items.Add(volume);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Salir", null, delegate { ExitThread(); });
+            menu.Items.Add("Exit", null, delegate { ExitThread(); });
 
             menu.Opening += delegate
             {
                 enabled.Checked = watcher.Enabled;
                 startup.Checked = StartsWithWindows;
-                restore.Enabled = sound.HasCustom;
+                foreach (ToolStripMenuItem item in volume.DropDownItems.OfType<ToolStripMenuItem>())
+                    item.Checked = (int)item.Tag == soundVolume;
             };
             return menu;
         }
 
-        void ChooseSound()
+        void SetVolume(int percent)
         {
-            using (var dialog = new OpenFileDialog())
-            {
-                dialog.Title = "Elige el sonido del 67";
-                dialog.Filter = "Audio|*.mp3;*.wav;*.m4a;*.wma";
-                if (dialog.ShowDialog() != DialogResult.OK) return;
-                TryFile(delegate { sound.UseCustom(dialog.FileName); Play(); });
-            }
-        }
-
-        static void TryFile(Action action)
-        {
-            try { action(); }
+            soundVolume = percent;
+            sound.Loudness = percent / 100.0;
+            sound.Play(); // so it can be heard right away
+            try { File.WriteAllText(VolumeFile, percent.ToString()); }
             catch (Exception e)
             {
                 if (!(e is IOException || e is UnauthorizedAccessException)) throw;
-                MessageBox.Show(e.Message, "67soundbar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("The volume will go back to normal next time: " + e.Message, "67soundbar",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        static int ReadVolume()
+        {
+            try
+            {
+                int percent;
+                if (int.TryParse(File.ReadAllText(VolumeFile).Trim(), out percent) && Volumes.Contains(percent)) return percent;
+            }
+            catch (IOException) { } // not chosen yet
+            catch (UnauthorizedAccessException) { }
+            return 100;
         }
 
         static bool StartsWithWindows
@@ -148,6 +184,9 @@ namespace SixSeven
         {
             if (disposing)
             {
+                using (var finished = new ManualResetEvent(false))
+                    if (openedAgainWait.Unregister(finished)) finished.WaitOne();
+                openedAgain.Dispose();
                 watcher.Dispose();
                 overlay.Close();
                 tray.Visible = false;
