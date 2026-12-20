@@ -8,10 +8,12 @@ $options = @(
     '/nologo /target:winexe /optimize+ /warnaserror+ /codepage:65001'
     "/out:`"$PSScriptRoot\dist\67soundbar.exe`""
     "/win32manifest:`"$PSScriptRoot\src\app.manifest`""
+    "/win32icon:`"$PSScriptRoot\assets\67.ico`""
     "/lib:`"$fx`",`"$fx\WPF`""
     '/r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll'
     '/r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll /r:System.Xaml.dll'
     "/resource:`"$PSScriptRoot\assets\67.wav`",67.wav"
+    "/resource:`"$PSScriptRoot\assets\67.ico`",67.ico"
     Get-ChildItem "$PSScriptRoot\assets\sprites\*.png" | ForEach-Object { "/resource:`"$($_.FullName)`",$($_.Name)" }
     "`"$PSScriptRoot\src\*.cs`""
 )

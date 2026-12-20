@@ -55,7 +55,7 @@ namespace SixSeven
             watcher.Changed += delegate(int level) { overlay.Level = level; };
             watcher.Reached += Play;
 
-            tray.Icon = DrawIcon();
+            tray.Icon = LoadIcon();
             tray.Text = "67soundbar";
             tray.ContextMenuStrip = BuildMenu();
             tray.Visible = true;
@@ -137,20 +137,11 @@ namespace SixSeven
 
         static string RunCommand { get { return "\"" + Application.ExecutablePath + "\""; } }
 
-        static Icon DrawIcon()
+        // The same icon as the .exe, at the size of the notification area.
+        static Icon LoadIcon()
         {
-            using (var bitmap = new Bitmap(32, 32))
-            using (Graphics g = Graphics.FromImage(bitmap))
-            using (var font = new Font("Arial Black", 20, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var format = new StringFormat())
-            {
-                format.Alignment = format.LineAlignment = StringAlignment.Center;
-                format.FormatFlags = StringFormatFlags.NoWrap;
-                g.Clear(Color.FromArgb(120, 20, 200));
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                g.DrawString("67", font, Brushes.White, new RectangleF(-8, 0, 48, 33), format);
-                return Icon.FromHandle(bitmap.GetHicon());
-            }
+            using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("67.ico"))
+                return new Icon(stream, SystemInformation.SmallIconSize);
         }
 
         protected override void Dispose(bool disposing)

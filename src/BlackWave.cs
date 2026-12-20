@@ -24,6 +24,7 @@ namespace SixSeven
         const float Inside = 70;            // how deep the grey swirls go into the body
         const float Reach = 92;             // longest strand, without the push of the hits
         const double ShockLife = .6, ShockReach = 86;
+        const float FadeOut = 45;           // the smoke vanishes this close to the limits of its area
         const double MaxResolution = 1.5;   // pixels per unit; more is not noticeable in smoke
 
         const int Angles = 1024;            // steps of the outline table
@@ -208,6 +209,10 @@ namespace SixSeven
                             float front = (1 - ring) * (1 - ring) * shockAlpha * torn * free;
                             alpha += (1 - alpha) * front;
                         }
+
+                        // Nothing may be cut by the limits of the window.
+                        float border = Math.Min(Math.Min(column, pixelWidth - 1 - column), row) * unit;
+                        alpha *= Clamp(border / FadeOut);
                     }
                     int a = (int)(alpha * 255 + .5f), g = (int)(grey * alpha);
                     pixels[index] = a << 24 | g << 16 | g << 8 | g;
