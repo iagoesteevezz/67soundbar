@@ -1,70 +1,72 @@
 # 67soundbar
 
-Pon el volumen de tu Windows al **67** y verás.
+Set your Windows volume to **67** and see what happens.
 
-![Al llegar el volumen a 67, un niño sale de detrás de la barra de volumen, gira y se convierte en un monstruo envuelto en humo negro que se mueve al ritmo](docs/demo.gif)
+![When the volume reaches 67, a kid pops up behind the volume bar, spins and turns into a monster wrapped in black smoke that bobs to the beat](docs/demo.gif)
 
-🔊 [Ver el vídeo con sonido](docs/demo.mp4)
+🔊 [Watch the video with sound](docs/demo.mp4)
 
-## Descargar
+## Download
 
-### [⬇ Descargar 67soundbar.exe](https://github.com/iagoesteevezz/67soundbar/releases/latest/download/67soundbar.exe)
+### [⬇ Download 67soundbar.exe](https://github.com/iagoesteevezz/67soundbar/releases/latest/download/67soundbar.exe)
 
-1. Descarga el archivo y ábrelo. No hay que instalar nada.
-2. Si Windows muestra **"Windows protegió su PC"**, pulsa **Más información → Ejecutar de todas formas**.
-   Sale porque el programa no está firmado con un certificado de pago. El código está entero en este
-   repositorio y, si lo prefieres, puedes [compilarlo tú](#compilar).
-3. Busca el icono morado **67** junto al reloj (puede estar dentro de la flechita `^`).
-4. Sube o baja el volumen hasta 67.
+1. Download the file and open it. There is nothing to install.
+2. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**.
+   It appears because the app is not signed with a paid certificate. All the code is in this
+   repository and, if you prefer, you can [build it yourself](#build).
+3. Look for the purple **67** icon next to the clock (it may be hidden under the `^` arrow).
+4. Turn the volume up or down to 67.
 
-Hecho para Windows 11. En Windows 10 debería funcionar, pero no está probado.
+Made for Windows 11. It should work on Windows 10, but it has not been tested there.
 
-## Qué hace
+## What it does
 
-Windows mueve el volumen de 2 en 2 y se salta el 67. Con la app abierta, las teclas de volumen hacen
-66 → **67** → 68 al subir y 68 → **67** → 66 al bajar. El resto de pasos no cambia.
+Windows changes the volume in steps of 2 and skips 67. While the app is running, the volume keys go
+66 → **67** → 68 going up and 68 → **67** → 66 going down. Every other step stays the same.
 
-Con clic derecho en el icono puedes:
+Right-click the icon to open the menu (it is in Spanish):
 
-- **Activado**: pausar o reanudar.
-- **Iniciar con Windows**: que se abra sola al encender el PC (si mueves el `.exe`, vuelve a marcarlo).
-- **Probar**: lanzar el sonido y la animación sin tocar el volumen.
-- **Cambiar sonido...**: usar tu propio mp3, wav, m4a o wma. La animación seguirá el ritmo del original.
-- **Usar sonido original**: volver al incluido.
-- **Salir**: cerrar la app.
+- **Activado** (enabled): pause or resume.
+- **Iniciar con Windows** (start with Windows): open the app automatically when the PC starts (if you
+  move the `.exe`, tick it again).
+- **Probar** (test): play the sound and the animation without touching the volume.
+- **Cambiar sonido...** (change sound): use your own mp3, wav, m4a or wma. The animation keeps the
+  rhythm of the original.
+- **Usar sonido original** (use original sound): go back to the built-in one.
+- **Salir** (exit): close the app.
 
-No se conecta a internet ni recoge datos.
+It does not connect to the internet or collect any data.
 
-## Desinstalar
+## Uninstall
 
-Desmarca **Iniciar con Windows**, pulsa **Salir** y borra el `.exe` y la carpeta `%APPDATA%\67soundbar`.
+Untick **Iniciar con Windows**, click **Salir** and delete the `.exe` and the `%APPDATA%\67soundbar` folder.
 
-## Compilar
+## Build
 
-No hace falta instalar nada: usa el compilador de C# que trae Windows. Descarga el código y ejecuta en su carpeta:
+Nothing to install: it uses the C# compiler that comes with Windows. Download the code and run this in its folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-El programa aparece en `dist\67soundbar.exe`.
+The app is written to `dist\67soundbar.exe`.
 
 <details>
-<summary>Regenerar el audio y los personajes</summary>
+<summary>Regenerate the audio and the characters</summary>
 
-`assets\67.wav` y `assets\sprites` ya están generados. Para volver a sacarlos de `assets\67video.mp4`,
-con [uv](https://docs.astral.sh/uv/) instalado:
+`assets\67.wav` and `assets\sprites` are already generated. To extract them again from `assets\67video.mp4`,
+with [uv](https://docs.astral.sh/uv/) installed:
 
 ```powershell
 uv run tools/make-sprites.py
 ```
 
-Los tiempos de la animación (drop, ritmo, giro) son las constantes del principio de `src\Overlay.cs`, y el
-humo está en `src\BlackWave.cs`.
+The animation timings (drop, beat, spin) are the constants at the top of `src\Overlay.cs`, and the smoke
+is in `src\BlackWave.cs`.
 
 </details>
 
-## Créditos
+## Credits
 
-La música y las imágenes del meme pertenecen a sus autores. Este proyecto es un chiste hecho por un fan y no
-tiene relación con ellos.
+The music and images from the meme belong to their creators. This project is a fan-made joke and is not
+affiliated with them.
